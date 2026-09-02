@@ -1,0 +1,16 @@
+﻿[target.wasm32-unknown-unknown]
+# wasm-bindgen-rayon 多线程 Worker 必需的目标特性与链接参数
+rustflags = [
+    "-C", "target-feature=+atomics,+bulk-memory",
+    "-C", "link-arg=--shared-memory",
+    "-C", "link-arg=--max-memory=1073741824",
+    "-C", "link-arg=--import-memory",
+    "-C", "link-arg=--export=__wasm_init_tls",
+    "-C", "link-arg=--export=__tls_size",
+    "-C", "link-arg=--export=__tls_align",
+    "-C", "link-arg=--export=__tls_base",
+]
+
+# 使用 build-std 以 atomics 特性重建标准库（wasm-bindgen-rayon 官方要求）
+[unstable]
+build-std = ["panic_abort", "std"]

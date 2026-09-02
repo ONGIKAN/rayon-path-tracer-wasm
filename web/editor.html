@@ -1,0 +1,370 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>3D 场景编辑器 - Rayon Path Tracer</title>
+<style>
+  :root {
+    --bg: #12141a;
+    --panel: #1b1e27;
+    --panel2: #232733;
+    --line: #333a4b;
+    --text: #d8dce8;
+    --dim: #8b93a7;
+    --accent: #4f8cff;
+    --accent2: #2f6fdb;
+    --ok: #35c46b;
+    --danger: #e05252;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+    font-size: 13px; overflow: hidden;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px;
+    height: 44px; padding: 0 16px;
+    background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  header h1 { font-size: 15px; font-weight: 600; }
+  header a { color: var(--dim); text-decoration: none; font-size: 12px; }
+  header a:hover { color: var(--accent); }
+  .status { margin-left: auto; font-size: 12px; color: var(--dim); }
+  .status .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .dot.ready { background: var(--ok); }
+  .dot.busy { background: #f5b041; }
+  .dot.error { background: var(--danger); }
+  .layout { display: flex; height: calc(100% - 44px); }
+  /* ---- 侧栏 ---- */
+  .sidebar {
+    width: 360px; min-width: 360px;
+    background: var(--panel); border-right: 1px solid var(--line);
+    overflow-y: auto; padding: 12px;
+  }
+  .section {
+    background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 8px; padding: 10px; margin-bottom: 10px;
+  }
+  .section h2 {
+    font-size: 12px; color: var(--dim); font-weight: 600;
+    text-transform: uppercase; letter-spacing: .4px; margin-bottom: 8px;
+  }
+  .row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .row label { width: 74px; color: var(--dim); flex-shrink: 0; }
+  .row input[type=number], .row input[type=text], .row select {
+    flex: 1; min-width: 0;
+    background: var(--bg); color: var(--text);
+    border: 1px solid var(--line); border-radius: 4px;
+    padding: 4px 6px; font-size: 12px;
+  }
+  .row input[type=color] { width: 36px; height: 26px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); padding: 1px; }
+  .row input[type=range] { flex: 1; }
+  .range-val { width: 42px; text-align: right; color: var(--dim); font-size: 11px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
+  .grid3 input { width: 100%; }
+  .obj-list { list-style: none; max-height: 180px; overflow-y: auto; }
+  .obj-list li {
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 8px; border-radius: 4px; cursor: pointer;
+  }
+  .obj-list li:hover { background: var(--panel); }
+  .obj-list li.selected { background: var(--accent2); color: #fff; }
+  .obj-list li .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .obj-list li .del { color: var(--dim); font-weight: 700; padding: 0 4px; }
+  .obj-list li .del:hover { color: var(--danger); }
+  .btn {
+    background: var(--accent2); color: #fff; border: none;
+    border-radius: 5px; padding: 5px 10px; font-size: 12px;
+    cursor: pointer; margin-right: 4px;
+  }
+  .btn:hover { background: var(--accent); }
+  .btn.small { padding: 3px 8px; font-size: 11px; }
+  .btn.ghost { background: transparent; color: var(--dim); border: 1px solid var(--line); }
+  .btn.ghost:hover { color: var(--text); border-color: var(--dim); }
+  .btn.primary { background: #1f9d55; width: 100%; padding: 8px; font-size: 13px; font-weight: 600; }
+  .btn.primary:hover { background: #23b860; }
+  .btn-group { display: flex; gap: 4px; margin-bottom: 6px; }
+  .btn-group .btn { flex: 1; }
+  .btn.active { background: var(--accent); }
+  .hint { color: var(--dim); font-size: 11px; margin: 4px 0 8px; line-height: 1.5; }
+  .empty-hint { color: var(--dim); font-size: 12px; padding: 8px; text-align: center; }
+  .render-progress { display: none; margin-top: 8px; }
+  .progress-bar { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+  .progress-bar .fill { height: 100%; width: 0%; background: var(--accent); transition: width .1s linear; }
+  .progress-text { color: var(--dim); font-size: 11px; margin-top: 4px; }
+  /* ---- 舞台 ---- */
+  .stage { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  #viewport { flex: 1; position: relative; min-height: 0; }
+  #viewport canvas { display: block; }
+  .vp-hint {
+    position: absolute; left: 12px; bottom: 12px; z-index: 10;
+    background: rgba(0,0,0,.55); color: var(--dim);
+    font-size: 11px; padding: 6px 10px; border-radius: 5px; pointer-events: none;
+  }
+  #resultWrap {
+    display: flex; flex-direction: column;
+    flex: 1; min-height: 0;
+    background: #000;
+  }
+  #resultArea { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  #resultCanvas { max-width: 100%; max-height: 100%; image-rendering: pixelated; background: #000; }
+  #resultPlaceholder {
+    position: absolute; inset: 0; z-index: 1;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--dim); font-size: 13px; background: #0d0f14;
+  }
+  #resultBar {
+    display: flex; align-items: center; gap: 8px; height: 28px;
+    padding: 0 10px; background: rgba(18,20,26,.85); z-index: 2;
+    font-size: 12px; flex-shrink: 0;
+  }
+  #resultStatus { margin-left: auto; color: var(--dim); }
+  /* ---- Tab 栏 ---- */
+  .tabbar {
+    display: flex; align-items: center; gap: 2px;
+    height: 38px; padding: 0 12px;
+    background: var(--panel); border-bottom: 1px solid var(--line); flex-shrink: 0;
+  }
+  .tab {
+    background: transparent; border: none; color: var(--dim);
+    font-size: 13px; padding: 8px 14px; cursor: pointer;
+    border-bottom: 2px solid transparent; font-family: inherit;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-panel { display: none; flex: 1; min-width: 0; min-height: 0; }
+  .tab-panel.active { display: flex; }
+  #panelEdit { flex-direction: row; }
+  #panelResult { flex-direction: column; }
+  /* ---- 实时预览 ---- */
+  #previewPanel {
+    width: 360px; min-width: 360px;
+    border-left: 1px solid var(--line); background: var(--panel);
+    display: flex; flex-direction: column;
+  }
+  .preview-bar {
+    display: flex; align-items: center; gap: 8px;
+    height: 30px; padding: 0 10px; border-bottom: 1px solid var(--line);
+    font-size: 12px; flex-shrink: 0;
+  }
+  .preview-bar #previewStatus { margin-left: auto; color: var(--dim); }
+  #previewArea {
+    flex: 1; position: relative;
+    display: flex; align-items: center; justify-content: center;
+    min-height: 0; background: #0d0f14;
+  }
+  #previewCanvas { max-width: 100%; max-height: 100%; image-rendering: pixelated; background: #000; }
+  #previewPlaceholder {
+    position: absolute; inset: 0; z-index: 1;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--dim); font-size: 12px; background: #0d0f14;
+  }
+  .preview-settings { border-top: 1px solid var(--line); padding: 8px 10px 6px; flex-shrink: 0; }
+  .preview-settings .row { margin-bottom: 4px; }
+  .preview-settings .row label { width: 56px; }
+  .preview-settings .row select {
+    flex: 1; min-width: 0;
+    background: var(--bg); color: var(--text);
+    border: 1px solid var(--line); border-radius: 4px;
+    padding: 4px 6px; font-size: 12px;
+  }
+  .preview-settings .hint { margin: 2px 0 0; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<header>
+  <h1>3D 场景编辑器</h1>
+  <a href="index.html">← 经典渲染页</a>
+  <a href="https://github.com/ONGIKAN/rayon-path-tracer-wasm" target="_blank" rel="noopener">GitHub ↗</a>
+  <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">初始化中…</span></div>
+</header>
+
+<div class="layout">
+  <!-- ================= 侧栏 ================= -->
+  <div class="sidebar">
+    <!-- 渲染参数 -->
+    <div class="section">
+      <h2>渲染参数</h2>
+      <div class="row">
+        <label>宽度</label><input type="number" id="paramW" value="640" min="64" max="2048" step="8">
+        <label>高度</label><input type="number" id="paramH" value="360" min="64" max="2048" step="8">
+      </div>
+      <div class="row">
+        <label>采样数</label><input type="number" id="paramSamples" value="64" min="1" max="4096">
+        <label>线程数</label><input type="number" id="paramThreads" value="0" min="0" max="64" title="0=自动(硬件并发)">
+      </div>
+      <div class="row">
+        <label>渲染方式</label>
+        <div class="btn-group" style="flex:1;margin:0;">
+          <button class="btn small active" id="modeCpu" data-render="cpu">CPU (rayon)</button>
+          <button class="btn small" id="modeGpu" data-render="gpu">GPU (WebGPU)</button>
+        </div>
+      </div>
+      <button class="btn primary" id="btnRender">开始渲染</button>
+      <div class="render-progress" id="progressWrap">
+        <div class="progress-bar"><div class="fill" id="progressFill"></div></div>
+        <div class="progress-text" id="progressText">0%</div>
+      </div>
+    </div>
+
+    <!-- 场景对象 -->
+    <div class="section">
+      <h2>场景对象</h2>
+      <div class="btn-group">
+        <button class="btn small" id="btnAddSphere">+ 球体</button>
+        <button class="btn small" id="btnAddPlane">+ 平面</button>
+        <button class="btn small" id="btnAddPoint">+ 点光源</button>
+        <button class="btn small" id="btnAddDir">+ 方向光</button>
+      </div>
+      <ul class="obj-list" id="objList"></ul>
+      <div class="empty-hint" id="emptyHint" style="display:none;">场景为空，点击上方按钮添加对象</div>
+    </div>
+
+    <!-- 变换工具 -->
+    <div class="section">
+      <h2>变换工具</h2>
+      <div class="btn-group">
+        <button class="btn small active" id="modeTranslate" data-mode="translate">移动</button>
+        <button class="btn small" id="modeRotate" data-mode="rotate">旋转</button>
+        <button class="btn small" id="modeScale" data-mode="scale">缩放</button>
+      </div>
+      <div class="hint">在 3D 视图中拖拽变换选中对象；球体缩放半径</div>
+    </div>
+
+    <!-- 属性面杀-->
+    <div class="section" id="propSection" style="display:none;">
+      <h2 id="propTitle">属性</h2>
+      <div class="row"><label>名称</label><input type="text" id="propName"></div>
+      <div class="row"><label>位置 X/Y/Z</label>
+        <div class="grid3">
+          <input type="number" step="0.05" id="propPosX"><input type="number" step="0.05" id="propPosY"><input type="number" step="0.05" id="propPosZ">
+        </div>
+      </div>
+      <div class="row" id="propRadiusRow"><label>半径</label><input type="number" step="0.05" id="propRadius"></div>
+      <div class="row" id="propNormalRow" style="display:none;"><label>法线</label><span id="propNormalText" class="hint" style="margin:0;"></span></div>
+      <div class="hint">旋转/缩放请用上方变换工具在视图中拖拽</div>
+    </div>
+
+    <!-- 材质面板 -->
+    <div class="section" id="matSection" style="display:none;">
+      <h2>材质</h2>
+      <div class="row">
+        <label>导出类型</label>
+        <select id="matType">
+          <option value="auto">自动（按参数推导）</option>
+          <option value="lambertian">漫反射 lambertian</option>
+          <option value="metal">金属 metal</option>
+          <option value="dielectric">折射 dielectric</option>
+          <option value="emissive">自发光 emissive</option>
+        </select>
+      </div>
+      <div class="row" id="matColorRow"><label>颜色</label><input type="color" id="matColor" value="#cccccc"></div>
+      <div class="row" id="matMetalRow"><label>金属度</label><input type="range" id="matMetal" min="0" max="1" step="0.01" value="0"><span class="range-val" id="matMetalVal">0</span></div>
+      <div class="row" id="matRoughRow"><label>粗糙度</label><input type="range" id="matRough" min="0" max="1" step="0.01" value="0.5"><span class="range-val" id="matRoughVal">0.5</span></div>
+      <div class="row" id="matTransRow"><label>透射</label><input type="range" id="matTrans" min="0" max="1" step="0.01" value="0"><span class="range-val" id="matTransVal">0</span></div>
+      <div class="row" id="matIorRow"><label>折射率</label><input type="number" step="0.05" id="matIor" value="1.5" min="1" max="3"></div>
+      <div class="row" id="matEmiColorRow"><label>自发光色</label><input type="color" id="matEmiColor" value="#000000"></div>
+      <div class="row" id="matEmiIntRow"><label>发光强度</label><input type="number" step="0.5" id="matEmiInt" value="1" min="0" max="100"></div>
+      <div class="row" id="matOpacityRow"><label>不透明度</label><input type="range" id="matOpacity" min="0" max="1" step="0.01" value="1"><span class="range-val" id="matOpacityVal">1</span></div>
+      <div class="hint" id="matMapHint">auto 推导规则：自发光→金属（金属度&gt;0.5）→折射（透射&gt;0.1）→漫反射</div>
+    </div>
+
+    <!-- 灯光面板 -->
+    <div class="section" id="lightSection" style="display:none;">
+      <h2>灯光</h2>
+      <div class="row"><label>颜色</label><input type="color" id="lightColor" value="#ffffff"></div>
+      <div class="row"><label>强度</label><input type="number" step="1" id="lightIntensity" value="20" min="0" max="1000"></div>
+      <div class="hint">方向光方向指向场景中心(0,0,0)，可移动对象改变</div>
+    </div>
+
+    <!-- 相机 -->
+    <div class="section">
+      <h2>相机（渲染用）</h2>
+      <div class="row"><label>视场角</label><input type="number" id="camFov" value="60" min="10" max="120"></div>
+      <div class="row"><label>光圈</label><input type="number" step="0.01" id="camAperture" value="0" min="0" max="2"></div>
+      <div class="row"><label>焦距</label><input type="number" step="0.1" id="camFocusDist" value="5" min="0.1" max="100"></div>
+      <div class="hint">位置/观察点 = 3D 视图中相机的位置与目标点</div>
+    </div>
+  </div>
+
+  <!-- ================= 舞台 ================= -->
+  <div class="stage">
+    <div class="tabbar">
+      <button class="tab active" id="tabEditBtn" type="button">编辑</button>
+      <button class="tab" id="tabResultBtn" type="button">渲染结果</button>
+    </div>
+
+    <!-- 编辑 Tab：3D 视图 + 实时预览 -->
+    <div class="tab-panel active" id="panelEdit">
+      <div id="viewport">
+        <div class="vp-hint">左键旋转 · 右键/滚轮平移缩放 · 选中对象后可拖拽变换</div>
+      </div>
+      <div id="previewPanel">
+        <div class="preview-bar">
+          <span>实时预览</span>
+          <button class="btn small ghost" id="btnPreviewPause" type="button" title="暂停/恢复编辑后自动刷新预览">暂停</button>
+          <span id="previewStatus">尚未预览</span>
+        </div>
+        <div id="previewArea">
+          <div id="previewPlaceholder">编辑停止后自动刷新预览</div>
+          <canvas id="previewCanvas"></canvas>
+        </div>
+        <div class="preview-settings">
+          <div class="row"><label>分辨率</label>
+            <select id="previewRes">
+              <option value="320x180" selected>320×180</option>
+              <option value="480x270">480×270</option>
+              <option value="640x360">640×360</option>
+            </select>
+          </div>
+          <div class="row"><label>采样率</label>
+            <select id="previewSamples">
+              <option value="1" selected>1 spp</option>
+              <option value="2">2 spp</option>
+              <option value="4">4 spp</option>
+              <option value="8">8 spp</option>
+              <option value="16">16 spp</option>
+            </select>
+          </div>
+          <div class="row"><label>方式</label>
+            <select id="previewMode">
+              <option value="cpu" selected>CPU 快速</option>
+              <option value="auto">跟随主模式</option>
+              <option value="gpu">GPU (WebGPU)</option>
+            </select>
+          </div>
+          <div class="hint">预览不阻塞编辑：操作停止约 0.3s 后自动渲染；点击「暂停」可手动停止自动刷新</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 渲染结果 Tab：完整渲染窗口 -->
+    <div class="tab-panel" id="panelResult">
+      <div id="resultWrap">
+        <div id="resultBar">
+          <span>路径追踪输出</span>
+          <span id="resultStatus">尚未渲染</span>
+        </div>
+        <div id="resultArea">
+          <div id="resultPlaceholder">尚未渲染 — 点击「开始渲染」后此处实时显示结果</div>
+          <canvas id="resultCanvas"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="./editor.js?v=5"></script>
+</body>
+</html>

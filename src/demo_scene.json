@@ -1,0 +1,30 @@
+{
+  "camera": {
+    "position": [0.0, 1.5, 5.0],
+    "look_at": [0.0, 0.5, 0.0],
+    "up": [0.0, 1.0, 0.0],
+    "fov": 60.0,
+    "aperture": 0.05,
+    "focus_dist": 5.0
+  },
+  "materials": [
+    { "type": "lambertian", "albedo": [0.8, 0.3, 0.3] },
+    { "type": "metal", "albedo": [0.9, 0.9, 0.95], "fuzz": 0.05 },
+    { "type": "dielectric", "ior": 1.5 },
+    { "type": "lambertian", "albedo": [0.72, 0.72, 0.72] },
+    { "type": "emissive", "color": [1.0, 0.9, 0.7], "intensity": 1.0 }
+  ],
+  "spheres": [
+    { "center": [-1.2, 0.6, 0.0], "radius": 0.6, "material": 1 },
+    { "center": [0.0, 0.7, -0.5], "radius": 0.7, "material": 2 },
+    { "center": [1.2, 0.4, 0.2], "radius": 0.4, "material": 0 }
+  ],
+  "planes": [
+    { "point": [0.0, 0.0, 0.0], "normal": [0.0, 1.0, 0.0], "material": 3 }
+  ],
+  "lights": [
+    { "type": "point", "position": [-2.0, 4.0, 2.0], "color": [1.0, 1.0, 1.0], "intensity": 2.0 },
+    { "type": "point", "position": [2.5, 2.0, -1.0], "color": [1.0, 0.6, 0.3], "intensity": 1.0 },
+    { "type": "directional", "direction": [-0.3, -1.0, -0.5], "color": [0.6, 0.7, 1.0], "intensity": 0.5 }
+  ]
+}

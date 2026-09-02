@@ -1,0 +1,16 @@
+# Rust / Node 构建产物
+# 注意：pkg/ 与 pkg_gpu/（WASM 产物）保留提交，供 GitHub Pages 直接部署，不做忽略
+target/
+node_modules/
+temp_rustc_test/
+tools/
+
+# 渲染输出 / 日志 / 临时文件
+*.ppm
+*.log
+$err
+$out
+# 覆盖 .bak 及 .bak_xxx 变体（如 web/editor.js.bak_gpu_init）
+*.bak*
+*.corrupt_*
+*.tmp
