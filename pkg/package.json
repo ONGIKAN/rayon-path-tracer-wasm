@@ -1,0 +1,17 @@
+{
+  "name": "rayon-path-tracer",
+  "type": "module",
+  "description": "多核 CPU 路径追踪渲染器（rayon 并行 + WASM 网页调用）",
+  "version": "0.1.0",
+  "license": "MIT",
+  "files": [
+    "rayon_path_tracer_bg.wasm",
+    "rayon_path_tracer.js",
+    "rayon_path_tracer.d.ts"
+  ],
+  "main": "rayon_path_tracer.js",
+  "types": "rayon_path_tracer.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

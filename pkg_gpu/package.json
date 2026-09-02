@@ -1,0 +1,17 @@
+{
+  "name": "rayon-path-tracer-gpu",
+  "type": "module",
+  "description": "cubecl GPU（WebGPU/wgpu）路径追踪渲染器独立 WASM 产物（双 wasm 产物架构的 GPU 侧）",
+  "version": "0.1.0",
+  "license": "MIT",
+  "files": [
+    "rayon_path_tracer_gpu_bg.wasm",
+    "rayon_path_tracer_gpu.js",
+    "rayon_path_tracer_gpu.d.ts"
+  ],
+  "main": "rayon_path_tracer_gpu.js",
+  "types": "rayon_path_tracer_gpu.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}
