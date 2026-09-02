@@ -540,15 +540,23 @@ function updateProgress(pct, text) {
 
 async function renderScene() {
   if (rendering) return;
-  if (!wasmReady) {
-    setStatus("WASM 未就绪", "error");
+  const isGpu = renderMode === "gpu";
+  // CPU 多线程渲染依赖 CPU wasm 线程池（wasmReady）；GPU 走独立 pkg_gpu 产物，
+  // 不依赖 CPU wasm 初始化，仅要求 navigator.gpu / gpuApi / gpu_init 就绪（renderSceneGpu 内处理）
+  if (!isGpu && !wasmReady) {
+    setStatus(
+      crossOriginIsolated
+        ? "WASM 未就绪，请稍候重试"
+        : "CPU 多线程模式需要跨源隔离环境（COOP/COEP），当前页面环境不支持；请切换到 GPU 模式或使用本地 serve.py 启动",
+      "error"
+    );
     return;
   }
   const w = Math.round(parseFloat(dom.paramW.value) || 640);
   const h = Math.round(parseFloat(dom.paramH.value) || 360);
   const samples = Math.round(parseFloat(dom.paramSamples.value) || 64);
   const threads = Math.round(parseFloat(dom.paramThreads.value) || 0);
-  if (threads !== 0 && threads !== bootThreads) {
+  if (!isGpu && threads !== 0 && threads !== bootThreads) {
     setStatus(`线程数变更需刷新页面后生效（当前使用 ${bootThreads}）`, "error");
     return;
   }
@@ -722,8 +730,9 @@ function getPreviewMode() {
 }
 
 async function renderPreview() {
-  // 依赖 WASM 就绪；主渲染进行中、未停留在编辑 Tab 或用户已暂停时跳过
-  if (!wasmReady || rendering) return;
+  // 主渲染进行中、未停留在编辑 Tab 或用户已暂停时跳过；
+  // WASM 就绪仅 CPU 预览需要（GPU 走独立 pkg_gpu，见下方 mode 判断）
+  if (rendering) return;
   if (!dom.panelEdit.classList.contains("active")) return;
   if (previewPaused) return;
   if (previewBusy) { previewPending = true; return; }
@@ -734,6 +743,7 @@ async function renderPreview() {
   const h = parseInt(resParts[1], 10) || 180;
   const samples = parseInt(dom.previewSamples.value, 10) || 4;
   const mode = getPreviewMode();
+  if (mode !== "gpu" && !wasmReady) return;
 
   const sceneJson = sceneToRendererJson({ camera: extractCamera(), items: extractItems() });
   const jsonStr = JSON.stringify(sceneJson);
@@ -844,7 +854,30 @@ async function boot() {
     schedulePreview(1500);
   } catch (err) {
     console.error(err);
-    setStatus("WASM 初始化失败: " + err, "error");
+    const msg = String(err && err.message ? err.message : err);
+    const isIsolationError =
+      !crossOriginIsolated &&
+      ((err instanceof DOMException && err.name === "DataCloneError") ||
+        /SharedArrayBuffer|crossOriginIsolated/i.test(msg));
+    if (isIsolationError) {
+      // 非跨源隔离环境：GitHub Pages 等不发送 COOP/COEP，多线程 wasm 无法启动
+      if ("gpu" in navigator) {
+        // 自动回落 GPU 模式，保证打开页面即可渲染
+        setRenderMode("gpu");
+        setStatus(
+          "CPU 多线程模式需要跨源隔离环境（COOP/COEP），当前页面环境不支持；已自动切换 GPU 模式",
+          "ready"
+        );
+        schedulePreview(300);
+      } else {
+        setStatus(
+          "CPU 多线程模式需要跨源隔离环境（COOP/COEP），当前页面环境不支持，且当前浏览器不支持 WebGPU；请使用本地 serve.py 启动",
+          "error"
+        );
+      }
+    } else {
+      setStatus("WASM 初始化失败: " + err, "error");
+    }
   }
 }
 
@@ -865,6 +898,12 @@ async function loadDemo() {
   resize();
   // 首次进入编辑 Tab 后自动渲染一次实时预览（WASM 就绪后再真正执行）
   schedulePreview(1500);
+}
+
+// 非跨源隔离环境（如 GitHub Pages）：CPU 多线程不可用，默认预览跟随主模式，
+// 使 boot() 自动回落 GPU 后实时预览也能直接走 GPU（原默认固定 CPU 会被 wasmReady 挡住）
+if (!crossOriginIsolated && "gpu" in navigator && dom.previewMode.value === "cpu") {
+  dom.previewMode.value = "auto";
 }
 
 boot();
