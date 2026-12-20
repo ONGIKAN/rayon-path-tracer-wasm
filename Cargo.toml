@@ -3,7 +3,7 @@ name = "rayon-path-tracer"
 version = "0.1.0"
 edition = "2021"
 description = "多核 CPU 路径追踪渲染器（rayon 并行 + WASM 网页调用）"
-license = "MIT"
+license = "LicenseRef-MITNC-1.0"
 
 # cdylib 供 wasm-bindgen 生成 WASM；rlib 供本地二进制复用渲染核心
 [lib]
